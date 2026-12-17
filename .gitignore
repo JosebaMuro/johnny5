@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.apk
+*.aab
+*.AppImage
+*.zip
+android/app/src/main/assets/public/
+android/local.properties
+.gradle/
