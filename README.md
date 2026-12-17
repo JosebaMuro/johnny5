@@ -19,11 +19,13 @@ Los paquetes listos para instalar están en [Releases](../../releases):
 
 Desde la 1.1 tiene memoria persistente (recuerdos y documentos con búsqueda BM25) y puede leer ZIP, PDF, DOCX, XLSX, PPTX, ODT, EPUB, HTML, imágenes con OCR (español e inglés) y fotogramas de vídeo.
 
+Desde la 1.2 transcribe el audio de vídeos y de archivos de audio y música (mp3, wav, ogg, opus, m4a, aac, flac) con Whisper en el dispositivo (WebGPU o CPU), con detección de idioma y marcas de tiempo. El modelo (Tiny, Base o Small) se elige en Ajustes, en "Oído", y se descarga de Hugging Face la primera vez.
+
 ## Compilar
 
 ```bash
 npm install
-npm run bundle          # genera www/js
+npm run bundle          # genera www/js (no está en el repo; hay que generarlo)
 npm run dist:linux      # AppImage en dist/
 npm run dist:win        # zip de Windows en dist/
 npx cap sync android    # copia www/ al proyecto Android

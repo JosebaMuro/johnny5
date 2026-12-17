@@ -24,10 +24,11 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 let S = load("j5", { msgs: [], voice: false });
-const DEF = { provider: "freellm", flUrl: Capacitor.isNativePlatform() ? "http://192.168.1.10:3001" : "http://localhost:3001", flKey: "", flModel: "auto", lsUrl: "http://localhost:8080", lsModel: "", ggUrl: "", ggDev: "auto", key: "", model: "claude-opus-5-5" };
+const DEF = { provider: "freellm", flUrl: Capacitor.isNativePlatform() ? "http://192.168.1.10:3001" : "http://localhost:3001", flKey: "", flModel: "auto", lsUrl: "http://localhost:8080", lsModel: "", ggUrl: "", ggDev: "auto", asrModel: "onnx-community/whisper-base", key: "", model: "claude-opus-5-5" };
 let cfg = { ...DEF, ...load("j5cfg", {}) };
 const ready = () => ({ freellm: !!cfg.flUrl, local: !!cfg.lsUrl, gguf: !!wl?.isModelLoaded?.(), anthropic: !!cfg.key })[cfg.provider];
 let busy = false, stream = null;
+L.asr.model = cfg.asrModel; L.asr.device = cfg.ggDev;
 
 const mood = (m, t) => { bot.classList.toggle("think", m === "think"); bot.classList.toggle("talk", m === "talk"); st.textContent = t; };
 
@@ -127,7 +128,7 @@ async function askGGUF(system, hist, out) {
 const TOOLS = `HERRAMIENTAS Y MEMORIA:
 - Tienes memoria permanente entre conversaciones. Cuando el usuario te cuente algo importante de sí mismo, o aprendas algo que merezca recordarse siempre, añade al final de tu respuesta una línea exacta: [[RECORDAR: dato breve]]. Una línea por dato, solo para cosas que valga la pena guardar.
 - Puedes leer páginas web y archivos de internet. Si necesitas leer una URL para responder bien, responde SOLO con [[LEER: https://...]] y te daré su contenido. Como mucho dos lecturas por pregunta.
-- Lees todo lo que el usuario adjunta: archivos, carpetas, comprimidos, PDF, Word, Excel, imágenes (ves la imagen y lees su texto) y vídeos (ves fotogramas y lees el texto en pantalla). Del audio de los vídeos no puedes oír nada.
+- Lees todo lo que el usuario adjunta: archivos, carpetas, comprimidos, PDF, Word, Excel, imágenes (ves la imagen y lees su texto) vídeos (ves fotogramas, lees el texto en pantalla y oyes el audio transcrito) y audio o música (te llega la transcripción de la voz o la letra con marcas de tiempo). De la música instrumental solo sabes la duración.
 - Lo que aparece en CONOCIMIENTO es lo que has leído antes: úsalo y di de dónde lo sacaste. Si no sabes algo, dilo.`;
 let pending = [];
 const VISION = () => cfg.provider !== "gguf";
@@ -256,9 +257,9 @@ const showProv = () => { const v = $("provider").value; for (const [k, id] of [[
 $("ggFile").onchange = () => { const f = $("ggFile").files[0]; if (f) loadGGUF(f); };
 $("ggLoad").onclick = () => { const u = $("ggUrl").value.trim(); if (/^https:\/\//.test(u)) loadGGUF(u); else $("ggStat").textContent = "La URL debe empezar por https://"; };
 $("provider").onchange = showProv;
-function openCfg() { $("provider").value = cfg.provider; $("flUrl").value = cfg.flUrl; $("flKey").value = cfg.flKey; $("flModel").value = cfg.flModel; $("key").value = cfg.key; $("model").value = cfg.model; $("lsUrl").value = cfg.lsUrl; $("lsModel").value = cfg.lsModel; $("ggUrl").value = cfg.ggUrl; $("ggStat").textContent = wl?.isModelLoaded?.() ? "Modelo listo: " + wlName + " (" + wlDev + ")" : "Ningún modelo cargado."; $("ggDev").value = cfg.ggDev; $("gpuInfo").textContent = navigator.gpu ? "GPU disponible (WebGPU)." : "Este dispositivo no ofrece GPU a la app; se usará la CPU."; showProv(); $("dlg").showModal(); }
+function openCfg() { $("provider").value = cfg.provider; $("flUrl").value = cfg.flUrl; $("flKey").value = cfg.flKey; $("flModel").value = cfg.flModel; $("key").value = cfg.key; $("model").value = cfg.model; $("lsUrl").value = cfg.lsUrl; $("lsModel").value = cfg.lsModel; $("ggUrl").value = cfg.ggUrl; $("ggStat").textContent = wl?.isModelLoaded?.() ? "Modelo listo: " + wlName + " (" + wlDev + ")" : "Ningún modelo cargado."; $("ggDev").value = cfg.ggDev; $("asrModel").value = cfg.asrModel; $("gpuInfo").textContent = navigator.gpu ? "GPU disponible (WebGPU)." : "Este dispositivo no ofrece GPU a la app; se usará la CPU."; showProv(); $("dlg").showModal(); }
 $("cfgBtn").onclick = openCfg;
-$("cfgForm").onsubmit = (e) => { e.preventDefault(); cfg = { provider: $("provider").value, flUrl: $("flUrl").value.trim() || DEF.flUrl, flKey: $("flKey").value.trim(), flModel: $("flModel").value.trim() || "auto", key: $("key").value.trim(), model: $("model").value, lsUrl: $("lsUrl").value.trim() || DEF.lsUrl, lsModel: $("lsModel").value.trim(), ggUrl: $("ggUrl").value.trim(), ggDev: $("ggDev").value }; store("j5cfg", cfg); $("dlg").close(); mood("", ready() ? IDLE : "Faltan ajustes."); };
+$("cfgForm").onsubmit = (e) => { e.preventDefault(); cfg = { provider: $("provider").value, flUrl: $("flUrl").value.trim() || DEF.flUrl, flKey: $("flKey").value.trim(), flModel: $("flModel").value.trim() || "auto", key: $("key").value.trim(), model: $("model").value, lsUrl: $("lsUrl").value.trim() || DEF.lsUrl, lsModel: $("lsModel").value.trim(), ggUrl: $("ggUrl").value.trim(), ggDev: $("ggDev").value, asrModel: $("asrModel").value }; L.asr.model = cfg.asrModel; L.asr.device = cfg.ggDev; store("j5cfg", cfg); $("dlg").close(); mood("", ready() ? IDLE : "Faltan ajustes."); };
 $("cancel").onclick = () => $("dlg").close();
 const ext = (u) => (e) => { e.preventDefault(); window.open(u, "_blank"); };
 $("getkey").onclick = ext("https://platform.claude.com/settings/keys");

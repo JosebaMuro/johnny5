@@ -120,7 +120,7 @@ dialog input,dialog select{width:100%;font:16px inherit;font-family:inherit;padd
   <label class="btn">Archivos<input id="libFiles" type="file" multiple hidden></label>
   <label class="btn">Carpeta<input id="libDir" type="file" webkitdirectory multiple hidden></label>
  </div>
- <p class="hint" id="libStat" aria-live="polite">Lee texto, código, PDF, Word, Excel, PowerPoint, EPUB, páginas web, imágenes (con OCR), vídeos (fotogramas) y comprimidos .zip, .tar y .tar.gz.</p>
+ <p class="hint" id="libStat" aria-live="polite">Lee texto, código, PDF, Word, Excel, PowerPoint, EPUB, páginas web, imágenes (con OCR), vídeos (fotogramas y audio), audio y música (transcripción) y comprimidos .zip, .tar y .tar.gz.</p>
  <ul id="docList"></ul>
  <div class="row"><button type="button" id="forgetAll">Olvidarlo todo</button><button type="button" id="libClose">Cerrar</button></div>
 </dialog>
@@ -178,6 +178,14 @@ dialog input,dialog select{width:100%;font:16px inherit;font-family:inherit;padd
     <option value="claude-haiku-5-5">Claude Haiku 5.5 (el más barato)</option>
    </select>
   </div>
+  <label for="asrModel">Oído (transcripción de voz, vídeos y música)</label>
+  <select id="asrModel">
+   <option value="onnx-community/whisper-tiny">Whisper Tiny (rápido, unos 75 MB)</option>
+   <option value="onnx-community/whisper-base">Whisper Base (equilibrado, unos 140 MB)</option>
+   <option value="onnx-community/whisper-small">Whisper Small (mejor en español, unos 480 MB)</option>
+   <option value="off">Desactivado</option>
+  </select>
+  <p class="hint">Funciona en el dispositivo y detecta el idioma solo. El modelo se descarga de Hugging Face la primera vez y luego funciona sin internet. Usa la GPU si la hay y el procesador elegido arriba lo permite.</p>
   <div class="row"><button type="button" id="cancel">Cancelar</button><button type="submit" id="ok">Guardar</button></div>
  </form>
 </dialog>

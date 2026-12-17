@@ -63,6 +63,55 @@ export async function search(query, maxChars = 6000) {
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|yaml|yml|ini|cfg|conf|log|js|mjs|ts|tsx|jsx|py|java|kt|c|h|cpp|hpp|cs|go|rs|rb|php|sh|bat|ps1|sql|css|scss|tex|srt|vtt|rtf|toml|gradle|swift|lua|r|m|pl|dart)$/i;
 const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i;
 const VID_EXT = /\.(mp4|webm|mov|mkv|m4v|ogv|avi)$/i;
+const AUD_EXT = /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|wma|amr|3gp)$/i;
+
+// ---------- Transcripción de voz (Whisper, en el dispositivo) ----------
+export const asr = { model: "onnx-community/whisper-base", device: "auto" };
+let asrP = null, asrKey = "";
+async function getASR(onStatus) {
+  const key = asr.model + "|" + asr.device;
+  if (asrP && asrKey === key) return asrP;
+  asrKey = key;
+  asrP = (async () => {
+    const T = await import("@huggingface/transformers");
+    const base = new URL("../ort/", import.meta.url).href;
+    T.env.backends.onnx.wasm.wasmPaths = { mjs: base + "ort-wasm-simd-threaded.asyncify.mjs", wasm: base + "ort-wasm-simd-threaded.asyncify.wasm" };
+    T.env.allowLocalModels = false;
+    const gpu = asr.device !== "cpu" && !!navigator.gpu && !!(await navigator.gpu.requestAdapter().catch(() => null));
+    const files = {};
+    const progress_callback = (p) => { if (p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total]; const v = Object.values(files); const l = v.reduce((a, x) => a + x[0], 0), t = v.reduce((a, x) => a + x[1], 0); onStatus?.("Descargando el oído (solo la primera vez)… " + Math.round(l / t * 100) + "% de " + Math.round(t / 1048576) + " MB"); } };
+    onStatus?.("Preparando el oído…");
+    try { return await T.pipeline("automatic-speech-recognition", asr.model, { device: gpu ? "webgpu" : "wasm", dtype: gpu ? "fp32" : "q8", progress_callback }); }
+    catch (e) { if (!gpu) throw e; return T.pipeline("automatic-speech-recognition", asr.model, { device: "wasm", dtype: "q8", progress_callback }); }
+  })();
+  asrP.catch(() => { asrP = null; });
+  return asrP;
+}
+async function decodeAudio(u8) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC({ sampleRate: 16000 });
+  try {
+    const buf = await ctx.decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+    const n = buf.length, ch = buf.numberOfChannels, out = new Float32Array(n);
+    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) out[i] += d[i] / ch; }
+    return { pcm: out, dur: buf.duration };
+  } finally { ctx.close?.(); }
+}
+const asrErr = (e) => /fetch|network/i.test(e?.message || "") ? "no pude descargar el modelo de voz; hace falta internet la primera vez" : (e?.message || String(e));
+const fmtT = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+export async function transcribe(u8, onStatus) {
+  if (asr.model === "off") return { text: "", dur: 0, off: true };
+  let a; try { a = await decodeAudio(u8); } catch { return { text: "", dur: 0, noAudio: true }; }
+  let peak = 0; for (let i = 0; i < a.pcm.length; i += 97) peak = Math.max(peak, Math.abs(a.pcm[i]));
+  if (peak < 0.003) return { text: "", dur: a.dur, silent: true };
+  const pcm = a.pcm.length > 16000 * 3600 ? a.pcm.subarray(0, 16000 * 3600) : a.pcm;
+  const t = await getASR(onStatus);
+  onStatus?.("Escuchando… (" + fmtT(a.dur) + " de audio)");
+  const r = await t(pcm, { chunk_length_s: 30, stride_length_s: 5, return_timestamps: true, task: "transcribe" });
+  const text = r.chunks?.length ? r.chunks.map((c) => "[" + fmtT(c.timestamp?.[0] || 0) + "] " + c.text.trim()).join("\n") : (r.text || "").trim();
+  return { text, dur: a.dur };
+}
+const audioNote = (tr) => tr.off ? "\n(La transcripción de voz está desactivada en Ajustes.)" : tr.noAudio ? "\n(Sin pista de audio que pueda decodificar.)" : tr.silent ? "\n(El audio está en silencio.)" : tr.text ? "\nTranscripción del audio (voz o letra de la canción):\n" + tr.text : "\n(No se entiende ninguna voz: puede ser música instrumental.)";
 const dec = (u8) => new TextDecoder("utf-8").decode(u8);
 const xmlText = (xml) => { const d = new DOMParser().parseFromString(xml, "application/xml"); return (d.documentElement?.textContent || "").replace(/\s+\n/g, "\n"); };
 export function htmlText(html) {
@@ -155,7 +204,13 @@ export async function readAny(name, u8, mime = "", onStatus, depth = 0) {
     const { dur, frames } = await videoFrames(new Blob([u8], { type: mime || "video/mp4" }));
     let text = "Vídeo " + name + " (" + Math.round(dur) + " s). Fotogramas analizados: " + frames.length + ".\n";
     for (const f of frames) { let t = ""; try { t = (await ocr(await dataUrlToBlob(f.url), onStatus)).trim(); } catch (e) { console.error("OCR", e); } if (t) text += "\n[" + Math.round(f.t) + " s] Texto en pantalla: " + t; }
+    let tr; try { tr = await transcribe(u8, onStatus); } catch (e) { console.error("ASR", e); tr = { text: "", err: asrErr(e) }; }
+    text += tr.err ? "\n(No pude transcribir el audio: " + tr.err + ")" : audioNote(tr);
     push("vídeo", text, frames.slice(0, 4).map((f) => f.url));
+  } else if (AUD_EXT.test(n) || mime.startsWith("audio/")) {
+    onStatus?.("Escuchando " + name + "…");
+    let tr; try { tr = await transcribe(u8, onStatus); } catch (e) { console.error("ASR", e); tr = { text: "", err: asrErr(e) }; }
+    push("audio", "Audio " + name + (tr.dur ? " (" + fmtT(tr.dur) + ")" : "") + "." + (tr.err ? "\n(No pude transcribirlo: " + tr.err + ")" : audioNote(tr)));
   } else if (TEXT_EXT.test(n) || mime.startsWith("text/") || mime.includes("json")) push("texto", dec(u8));
   else {
     // ¿Parece texto?

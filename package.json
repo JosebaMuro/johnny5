@@ -1,7 +1,7 @@
 {
   "name": "johnny5",
   "productName": "Johnny 5",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Chat con un robot curioso, impulsado por Claude",
   "main": "electron/main.js",
   "author": "Johnny 5",
@@ -41,25 +41,25 @@
     }
   },
   "devDependencies": {
-    "electron": "^45.8.0",
-    "electron-builder": "^25.1.8",
-    "esbuild": "^0.28.2",
     "@anthropic-ai/sdk": "^1.22.0",
     "@capacitor/android": "^9.2.0",
     "@capacitor/cli": "^8.7.1",
     "@capacitor/core": "^9.2.0",
     "@fontsource/chakra-petch": "^5.3.1",
     "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/spa": "^1.0.0",
     "@wllama/wllama": "^4.1.0",
     "@wllama/wllama-compat": "^4.1.0",
+    "electron": "^45.8.0",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",
     "tesseract.js": "^7.0.0",
     "xlsx": "^0.18.5"
-  },
-  "dependencies": {}
+  }
 }
